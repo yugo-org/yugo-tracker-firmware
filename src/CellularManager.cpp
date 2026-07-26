@@ -15,8 +15,13 @@ void CellularManager::begin() {
 
 void CellularManager::waitForNetwork() {
     Serial.print("[SIM] Waiting for network");
+    int tries = 0;
     while (!_modem.waitForNetwork(30000L)) {
         Serial.print(".");
+        if (++tries >= 5) {
+            Serial.println(" no network after 5 tries — restarting");
+            ESP.restart();
+        }
         delay(1000);
     }
     Serial.println(" OK");
@@ -26,8 +31,13 @@ void CellularManager::connectGprs() {
     waitForNetwork();
 
     Serial.print("[SIM] Connecting GPRS...");
+    int tries = 0;
     while (!_modem.gprsConnect(APN, APN_USER, APN_PASS)) {
         Serial.print(".");
+        if (++tries >= 5) {
+            Serial.println(" GPRS failed after 5 tries — restarting");
+            ESP.restart();
+        }
         delay(2000);
     }
     Serial.println(" OK");

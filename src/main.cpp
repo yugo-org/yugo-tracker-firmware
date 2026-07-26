@@ -71,8 +71,7 @@ void loop() {
         String payload = PayloadBuilder::buildHealth(gpsManager, rssi);
         mqttManager.publishHealth(payload);
 
-        // Log battery percent for field debugging
-        Serial.printf("[HEALTH] Battery: %dmV (%d%%)\n",
-            battMv, battery.readPercent());
+        Serial.printf("[HEALTH] RSSI: %d, sats: %d, fix: %d\n",
+            rssi, gpsManager.getSatellites(), gpsManager.hasValidFix());
     }
 }

@@ -7,18 +7,21 @@
 #define FIRMWARE_VER    "1.0.0"
 
 // ─────────────────────────────────────────────
-// CELLULAR — Ncell APN
+// CELLULAR — set APN for your carrier:
+//   Ncell -> "web"      NTC -> "ntnet"      (SIM data plan must be active)
 // ─────────────────────────────────────────────
-#define APN             "internet"
+#define APN             "web"
 #define APN_USER        ""
 #define APN_PASS        ""
 
 // ─────────────────────────────────────────────
-// MQTT — your VPS
+// MQTT — broker must be reachable over the public internet
+// (publish yugo-mqtt port 1883 on the server; set host below).
+// Broker user is yugo_mqtt_user (allow_anonymous is false).
 // ─────────────────────────────────────────────
-#define MQTT_HOST       "your.domain.com"
+#define MQTT_HOST       "your.server.ip"
 #define MQTT_PORT       1883
-#define MQTT_USER       "yugo_tracker"
+#define MQTT_USER       "yugo_mqtt_user"
 #define MQTT_PASS       "your_mqtt_password"
 
 // MQTT topics — filled at runtime with BUS_ID
