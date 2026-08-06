@@ -1,34 +1,33 @@
-// ── Yugo ESP8266 GPS Tracker (production) ──────────────────
-// NEO-6M GPS -> ESP8266 (NodeMCU) -> WiFi -> MQTT -> Yugo backend
-// Libraries: TinyGPSPlus, PubSubClient.
+// ── Yugo ESP8266 GPS Tracker (HTTP ingest) ─────────────────
+// NEO-6M GPS -> ESP8266 (NodeMCU) -> WiFi -> HTTPS POST -> Yugo gateway
+// Reports over 443 (works through NAT); no MQTT broker needed on this network.
+// Libraries: TinyGPSPlus.  (ESP8266WiFi/HTTPClient are built in.)
 // Wiring: NEO TX -> D2 (GPIO4), VCC -> VIN/3V3, GND -> GND.
 // Board: NodeMCU 1.0 (ESP-12E).  Serial Monitor: 115200.
 //
-// Credentials live in secrets.h (copy secrets.example.h -> secrets.h, gitignored).
-// Before positions are accepted, assign this bus to a route once:
+// Credentials in secrets.h (copy secrets.example.h -> secrets.h; gitignored).
+// The bus must be route-assigned once (admin):
 //   POST /api/v1/tracking/buses/<BUS_ID>/assign?routeId=<uuid>
 
 #include <ESP8266WiFi.h>
-#include <PubSubClient.h>
+#include <WiFiClientSecure.h>
+#include <ESP8266HTTPClient.h>
 #include <SoftwareSerial.h>
 #include <TinyGPSPlus.h>
 #include "secrets.h"
 
-// ===== Non-secret config =====
-const char* BUS_ID    = "BUS-001";               // one per device; must be route-assigned
-const char* MQTT_HOST = "mqtt.yugoo.online";     // Yugo broker (DNS grey-clouded -> server, 1883 forwarded)
-const int   MQTT_PORT = 1883;
-const unsigned long PUBLISH_MS = 5000;           // publish every 5s
-// =============================
+// ===== config =====
+const char* BUS_ID     = "BUS-001";
+const char* INGEST_URL = "https://api.yugoo.online/api/v1/tracking/positions";
+const unsigned long PUBLISH_MS = 5000;
+// ==================
 
 #define GPS_RX 4   // D2 = NEO TX
 #define GPS_TX 5   // D1 (unused)
 
 SoftwareSerial gpsSerial(GPS_RX, GPS_TX);
 TinyGPSPlus gps;
-WiFiClient net;
-PubSubClient mqtt(net);
-char topic[64];
+WiFiClientSecure net;
 unsigned long lastPub = 0;
 
 void connectWifi() {
@@ -40,43 +39,21 @@ void connectWifi() {
   Serial.printf(" OK, IP=%s\n", WiFi.localIP().toString().c_str());
 }
 
-void connectMqtt() {
-  int tries = 0;
-  while (!mqtt.connected()) {
-    Serial.print("[MQTT] connecting...");
-    String cid = String("yugo-") + BUS_ID + "-" + String(ESP.getChipId(), HEX);
-    if (mqtt.connect(cid.c_str(), MQTT_USER, MQTT_PASS)) {
-      Serial.println(" OK");
-      return;
-    }
-    Serial.printf(" failed rc=%d, retry 3s\n", mqtt.state());
-    delay(3000);
-    if (++tries >= 5) return;   // give the loop a turn (feeds GPS/WiFi), retries next cycle
-  }
-}
-
 void setup() {
   Serial.begin(115200);
   gpsSerial.begin(9600);
-  snprintf(topic, sizeof(topic), "yugo/tracking/bus/%s/position", BUS_ID);
   connectWifi();
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setKeepAlive(60);
-  mqtt.setBufferSize(384);
-  Serial.printf("[BOOT] broker=%s:%d topic=%s\n", MQTT_HOST, MQTT_PORT, topic);
+  net.setInsecure();               // TLS on, skip cert pinning (pilot)
+  Serial.printf("[BOOT] posting to %s as %s\n", INGEST_URL, BUS_ID);
 }
 
 void loop() {
   while (gpsSerial.available()) gps.encode(gpsSerial.read());
   connectWifi();
-  if (!mqtt.connected()) connectMqtt();
-  mqtt.loop();
 
   if (millis() - lastPub < PUBLISH_MS) return;
   lastPub = millis();
-
   if (!gps.location.isValid()) { Serial.println("[GPS] no fix yet"); return; }
-  if (!mqtt.connected())       { Serial.println("[MQTT] not connected, skip"); return; }
 
   char ts[25] = "";
   if (gps.date.isValid() && gps.time.isValid())
@@ -92,6 +69,11 @@ void loop() {
     gps.speed.mps(), (int)gps.course.deg(),
     gps.hdop.isValid() ? gps.hdop.hdop() : 99.9, gps.satellites.value());
 
-  bool ok = mqtt.publish(topic, payload);
-  Serial.printf("[PUB %s] %s\n", ok ? "OK" : "FAIL", payload);
+  HTTPClient http;
+  http.begin(net, INGEST_URL);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
+  int code = http.POST((uint8_t*)payload, strlen(payload));
+  http.end();
+  Serial.printf("[POST %d] %s\n", code, payload);   // 202 = accepted
 }
