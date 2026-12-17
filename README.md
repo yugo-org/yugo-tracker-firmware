@@ -25,6 +25,8 @@ flowchart LR
     E82 -->|POST /api/v1/tracking/positions| T
 ```
 
+[Yugo overview](https://github.com/yugo-org) · [Architecture](https://github.com/yugo-org#architecture) · [Run the platform](https://github.com/yugo-org/yugo-infra)
+
 ## Features
 
 - Position every 5 s; the ESP32 build also sends health every 60 s.
