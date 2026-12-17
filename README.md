@@ -1,4 +1,4 @@
-# yugo-tracker
+# yugo-tracker-firmware
 
 GPS tracker firmware that reports bus positions to the Yugo backend.
 
@@ -52,8 +52,8 @@ The SIM800L draws current spikes of up to 2 A, so keep the capacitor close to th
 Requires [PlatformIO](https://platformio.org/).
 
 ```bash
-git clone https://github.com/yugo-org/yugo-tracker.git
-cd yugo-tracker
+git clone https://github.com/yugo-org/yugo-tracker-firmware.git
+cd yugo-tracker-firmware
 cp src/config.example.h src/config.h     # then edit
 pio run --target upload
 pio device monitor
