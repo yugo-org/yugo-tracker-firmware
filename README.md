@@ -1,231 +1,94 @@
 # yugo-tracker
 
-ESP32 firmware for the Yugo GPS tracking device. Publishes real-time bus positions
-to the Yugo backend via MQTT over cellular (SIM800L).
+GPS tracker firmware that reports bus positions to the Yugo backend.
 
-Powered by a USB power bank — no hardwiring to bus required.
+![ESP32](https://img.shields.io/badge/ESP32-firmware-E7352C?logo=espressif&logoColor=white)
+![ESP8266](https://img.shields.io/badge/ESP8266-bring--up-E7352C?logo=espressif&logoColor=white)
+![Arduino](https://img.shields.io/badge/Arduino-framework-00979D?logo=arduino&logoColor=white)
+![PlatformIO](https://img.shields.io/badge/PlatformIO-build-F5822A?logo=platformio&logoColor=white)
+![MQTT](https://img.shields.io/badge/MQTT-telemetry-660066?logo=mqtt&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green)
 
----
+A device on each bus reads a NEO-6M GPS module and sends position data to [yugo-tracking](https://github.com/yugo-org/yugo-tracking). The repository contains two implementations:
 
-## How It Fits
-
-```
-ESP32 + SIM800L + NEO-6M  (this repo)
-        │
-        │  MQTT over Ncell cellular
-        ▼
-Mosquitto broker (VPS)
-        │
-        ▼
-yugo-tracking Spring service
-        │
-        ▼
-DB + WebSocket → passenger app
-```
-
----
-
-## Hardware Required
-
-| Component | Qty | Cost (NPR) | Purpose |
+| Path | Board | Uplink | Transport |
 |---|---|---|---|
-| ESP32 Dev Board (38-pin) | 1 | ~900 | Main MCU — runs all firmware |
-| SIM800L module | 1 | ~700 | Cellular data — MQTT over Ncell |
-| NEO-6M GPS module | 1 | ~800 | Lat, lon, speed, heading, satellites |
-| 1000µF 16V capacitor | 1 | ~25 | Absorbs SIM800L 2A spikes — prevents resets |
-| Prototype PCB + jumper wires | 1 set | ~150 | Connects components |
-| Plastic enclosure (~10×7×4cm) | 1 | ~175 | Protects circuit |
-| Ncell SIM card | 1 | ~400 | Data connectivity |
-| USB power bank (10,000mAh+) | 1 | already have | Powers everything |
-| **Total per device** | | **~3,155 NPR** | |
+| `src/` | ESP32 | SIM800L cellular | MQTT |
+| `bringup/esp8266_tracker/` | ESP8266 (NodeMCU) | WiFi | HTTPS POST |
 
-Monthly data cost: ~200 NPR/device (Ncell 500MB)
-
-All components available at New Road / Maitidevi electronics shops or Daraz.
-
----
-
-## Power Setup
-
-Everything runs from a single USB power bank:
-
-```
-USB Power Bank
-      │
-      └── USB cable → ESP32 USB port
-                            │
-                            ├── 5V pin  ──────→ SIM800L VCC
-                            │                   (+ 1000µF cap across VCC/GND)
-                            ├── GND     ──────→ SIM800L GND
-                            │
-                            ├── 3.3V    ──────→ NEO-6M VCC
-                            └── GND     ──────→ NEO-6M GND
+```mermaid
+flowchart LR
+    GPS[NEO-6M] --> E32[ESP32 + SIM800L]
+    GPS2[NEO-6M] --> E82[ESP8266]
+    E32 -->|MQTT position and health| B[MQTT broker]
+    B --> T[yugo-tracking]
+    E82 -->|POST /api/v1/tracking/positions| T
 ```
 
-A 10,000mAh power bank gives ~20 hours. A 20,000mAh bank gives ~40 hours.
+## Features
 
----
+- Position every 5 s; the ESP32 build also sends health every 60 s.
+- The ESP32 build skips fixes with fewer than 4 satellites or HDOP above 3.0.
+- MQTT and network reconnect handling.
+- GitHub Actions build of the ESP32 firmware.
 
-## Wiring
+## Hardware (ESP32 build)
 
-```
-ESP32 GPIO4  (UART1 TX) ──→ SIM800L RX
-ESP32 GPIO5  (UART1 RX) ──→ SIM800L TX
-ESP32 5V                ──→ SIM800L VCC  (+ 1000µF cap across VCC/GND)
-ESP32 GND               ──→ SIM800L GND
+ESP32 dev board, SIM800L, NEO-6M, a 1000 µF capacitor across the SIM800L supply, a SIM with data, and a USB power bank.
 
-ESP32 GPIO16 (UART2 RX) ──→ NEO-6M TX
-ESP32 GPIO17 (UART2 TX) ──→ NEO-6M RX
-ESP32 3.3V              ──→ NEO-6M VCC
-ESP32 GND               ──→ NEO-6M GND
-```
+| ESP32 | Connects to |
+|---|---|
+| GPIO16 (RX) | NEO-6M TX |
+| GPIO17 (TX) | NEO-6M RX |
+| GPIO5 (RX) | SIM800L TX |
+| GPIO4 (TX) | SIM800L RX |
+| 3.3V, GND | NEO-6M VCC, GND |
+| 5V, GND | SIM800L VCC, GND |
 
-Critical: SIM800L must be powered from ESP32 5V pin, not 3.3V.
-It draws up to 2A during transmission. The 1000µF cap is mandatory.
+The SIM800L draws current spikes of up to 2 A, so keep the capacitor close to the module.
 
----
+## Getting started
 
-## Project Setup
-
-### 1. Install PlatformIO
+Requires [PlatformIO](https://platformio.org/).
 
 ```bash
-# Option A — VS Code extension (recommended)
-# Install "PlatformIO IDE" extension in VS Code
-
-# Option B — CLI
-pip install platformio
-```
-
-### 2. Clone the repo
-
-```bash
-git clone https://github.com/your-org/yugo-tracker.git
+git clone https://github.com/yugo-org/yugo-tracker.git
 cd yugo-tracker
-```
-
-### 3. Configure the device
-
-Open src/config.h and set:
-
-```cpp
-#define BUS_ID    "BUS-001"          // unique per device
-#define MQTT_HOST "your.domain.com"  // your VPS domain
-#define MQTT_USER "yugo_tracker"
-#define MQTT_PASS "your_mqtt_password"
-```
-
-This is the only file that changes per bus unit.
-
-### 4. Build
-
-```bash
-pio run
-```
-
-### 5. Flash to ESP32
-
-Connect ESP32 via USB to your laptop:
-
-```bash
+cp src/config.example.h src/config.h     # then edit
 pio run --target upload
-```
-
-### 6. Monitor serial output
-
-```bash
 pio device monitor
 ```
 
-Expected output on first boot:
-```
-=== Yugo Tracker ===
-Bus ID: BUS-001
-Firmware: 1.0.0
-====================
-[GPS] Initialized on UART2
-[SIM] Restarting modem...
-[SIM] Modem: SIM800 R14.18
-[SIM] Waiting for network... OK
-[SIM] Connecting GPRS... OK
-[SIM] IP: 100.64.x.x
-[MQTT] Position topic: yugo/tracking/bus/BUS-001/position
-[MQTT] Connecting... OK
-[BOOT] Complete — entering main loop
-[MQTT] Position published: {"schema":"yugo.tracking.position.v1",...}
-```
+Settings in `src/config.h` (gitignored):
 
----
-
-## Deploying to a New Bus
-
-1. Edit src/config.h — change BUS_ID only
-2. Flash: pio run --target upload
-3. Register in yugo-tracking admin API:
-   ```
-   POST /api/v1/tracking/admin/buses/BUS-002/assign?routeId={uuid}
-   Header: X-User-Role: ADMIN
-   ```
-4. Plug power bank into device, place in bus with GPS antenna facing sky
-
----
-
-## MQTT Payload Schemas
-
-### Position — every 5 seconds
-Topic: yugo/tracking/bus/{busId}/position
-
-```json
-{
-  "schema": "yugo.tracking.position.v1",
-  "busId": "BUS-001",
-  "ts": "2026-06-13T10:30:00Z",
-  "lat": 27.7172453,
-  "lon": 85.3240123,
-  "speedMps": 8.3,
-  "headingDeg": 145,
-  "hdop": 1.2,
-  "sats": 9,
-  "battMv": 5000
-}
-```
-
-battMv: 5000 = USB/power bank powered.
-
-### Health — every 60 seconds
-Topic: yugo/tracking/bus/{busId}/health
-
-```json
-{
-  "schema": "yugo.tracking.health.v1",
-  "busId": "BUS-001",
-  "ts": "2026-06-13T10:30:00Z",
-  "battMv": 5000,
-  "rssi": -65,
-  "gpsLock": true,
-  "satellites": 9,
-  "firmwareVersion": "1.0.0"
-}
-```
-
----
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
+| Define | Example | Purpose |
 |---|---|---|
-| SIM800L keeps resetting | Insufficient power | Check 1000µF cap, use 5V not 3.3V |
-| No GPS fix | Cold start or indoors | Wait 2-5 min outdoors, antenna faces sky |
-| MQTT connect fails | Wrong host or credentials | Check config.h, check Mosquitto VPS logs |
-| GPRS hangs | Wrong APN | Ncell: internet — NTC: ntcnet |
-| Positions not in backend | Bus not assigned | Run admin assign API first |
+| `BUS_ID` | `BUS-001` | Unique per device |
+| `APN`, `APN_USER`, `APN_PASS` | `web`, empty, empty | Carrier APN |
+| `MQTT_HOST`, `MQTT_PORT` | `your.server.ip`, `1883` | Broker |
+| `MQTT_USER`, `MQTT_PASS` | `your_user`, `your_password` | Broker login |
 
----
+### ESP8266 variant
 
-## Related Repos
+Copy `bringup/esp8266_tracker/secrets.example.h` to `secrets.h`, fill in the WiFi details and device key, set `BUS_ID` and `INGEST_URL` in the sketch, and flash it from the Arduino IDE (library: TinyGPSPlus). Wire NEO-6M TX to D2. The other sketches in `bringup/` are step-by-step hardware checks.
 
-| Repo | Purpose |
+### Assign the bus to a route
+
+An admin assigns each device once: `POST /api/v1/tracking/buses/{busId}/assign?routeId={uuid}`.
+
+## MQTT topics
+
+| Topic | Payload fields |
 |---|---|
-| yugo | Spring Boot microservices backend |
-| yugo-tracker | This repo — ESP32 firmware |
-| yugo-tracker-sim | Python simulator — test backend without hardware |
+| `yugo/tracking/bus/{busId}/position` | `schema`, `busId`, `ts`, `lat`, `lon`, `speedMps`, `headingDeg`, `hdop`, `sats`, `battMv` |
+| `yugo/tracking/bus/{busId}/health` | `schema`, `busId`, `ts`, `battMv`, `rssi`, `gpsLock`, `satellites`, `firmwareVersion` |
+
+`battMv` is a fixed 5000 (USB powered).
+
+## Part of Yugo
+
+A smart public transit platform for Kathmandu. See [yugo-org](https://github.com/yugo-org). To test the backend without hardware, use [yugo-simulator](https://github.com/yugo-org/yugo-simulator).
+
+## License
+
+[MIT](LICENSE)
