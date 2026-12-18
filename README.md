@@ -13,12 +13,12 @@ A device on each bus reads a NEO-6M GPS module and sends position data to [yugo-
 
 | Path | Board | Uplink | Transport |
 |---|---|---|---|
-| `src/` | ESP32 | SIM800L cellular | MQTT |
+| `src/` | ESP32 | Wi-Fi | MQTT |
 | `bringup/esp8266_tracker/` | ESP8266 (NodeMCU) | WiFi | HTTPS POST |
 
 ```mermaid
 flowchart LR
-    GPS[NEO-6M] --> E32[ESP32 + SIM800L]
+    GPS[NEO-6M] --> E32[ESP32 + Wi-Fi]
     GPS2[NEO-6M] --> E82[ESP8266]
     E32 -->|MQTT position and health| B[MQTT broker]
     B --> T[yugo-tracking]
@@ -31,23 +31,18 @@ flowchart LR
 
 - Position every 5 s; the ESP32 build also sends health every 60 s.
 - The ESP32 build skips fixes with fewer than 4 satellites or HDOP above 3.0.
-- MQTT and network reconnect handling.
+- MQTT and Wi-Fi reconnect handling.
 - GitHub Actions build of the ESP32 firmware.
 
 ## Hardware (ESP32 build)
 
-ESP32 dev board, SIM800L, NEO-6M, a 1000 µF capacitor across the SIM800L supply, a SIM with data, and a USB power bank.
+ESP32 dev board, NEO-6M, a Wi-Fi network in range, and a USB power bank.
 
 | ESP32 | Connects to |
 |---|---|
 | GPIO16 (RX) | NEO-6M TX |
 | GPIO17 (TX) | NEO-6M RX |
-| GPIO5 (RX) | SIM800L TX |
-| GPIO4 (TX) | SIM800L RX |
 | 3.3V, GND | NEO-6M VCC, GND |
-| 5V, GND | SIM800L VCC, GND |
-
-The SIM800L draws current spikes of up to 2 A, so keep the capacitor close to the module.
 
 ## Getting started
 
@@ -66,7 +61,7 @@ Settings in `src/config.h` (gitignored):
 | Define | Example | Purpose |
 |---|---|---|
 | `BUS_ID` | `BUS-001` | Unique per device |
-| `APN`, `APN_USER`, `APN_PASS` | `web`, empty, empty | Carrier APN |
+| `WIFI_SSID`, `WIFI_PASS` | `your_wifi_name`, `your_wifi_password` | Wi-Fi network |
 | `MQTT_HOST`, `MQTT_PORT` | `your.server.ip`, `1883` | Broker |
 | `MQTT_USER`, `MQTT_PASS` | `your_user`, `your_password` | Broker login |
 

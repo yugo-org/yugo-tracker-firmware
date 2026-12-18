@@ -7,16 +7,14 @@
 #define FIRMWARE_VER    "1.0.0"
 
 // ─────────────────────────────────────────────
-// CELLULAR — set APN for your carrier:
-//   Ncell -> "web"      NTC -> "ntnet"      (SIM data plan must be active)
+// WI-FI — network the tracker connects to
 // ─────────────────────────────────────────────
-#define APN             "web"
-#define APN_USER        ""
-#define APN_PASS        ""
+#define WIFI_SSID       "your_wifi_name"
+#define WIFI_PASS       "your_wifi_password"
 
 // ─────────────────────────────────────────────
 // MQTT — broker must be reachable over the public internet
-// (publish yugo-mqtt port 1883 on the server; set host below).
+// (publish the yugo-mqtt port 1883 on the server; set host below).
 // Broker user is yugo_mqtt_user (allow_anonymous is false).
 // ─────────────────────────────────────────────
 #define MQTT_HOST       "your.server.ip"
@@ -39,8 +37,6 @@
 // ─────────────────────────────────────────────
 #define GPS_RX_PIN      16
 #define GPS_TX_PIN      17
-#define SIM_RX_PIN      5
-#define SIM_TX_PIN      4
 
 // ─────────────────────────────────────────────
 // GPS QUALITY THRESHOLDS

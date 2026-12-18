@@ -1,13 +1,13 @@
 #pragma once
 
 #include <Arduino.h>
-#include <TinyGSM.h>
+#include <WiFiClient.h>
 #include <PubSubClient.h>
-#include "CellularManager.h"
+#include "NetManager.h"
 
 class MqttManager {
 public:
-    void begin(CellularManager* cellular);
+    void begin(NetManager* net);
     void connect();
     void loop();
     bool isConnected();
@@ -16,9 +16,9 @@ public:
     void publishHealth(const String& payload);
 
 private:
-    CellularManager*  _cellular = nullptr;
-    TinyGsmClient*    _gsmClient = nullptr;
-    PubSubClient*     _mqtt = nullptr;
+    NetManager*   _net = nullptr;
+    WiFiClient    _wifiClient;
+    PubSubClient* _mqtt = nullptr;
 
     char _positionTopic[64];
     char _healthTopic[64];

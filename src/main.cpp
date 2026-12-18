@@ -1,12 +1,12 @@
 #include <Arduino.h>
 #include "config.h"
 #include "GpsManager.h"
-#include "CellularManager.h"
+#include "NetManager.h"
 #include "MqttManager.h"
 #include "PayloadBuilder.h"
 
 GpsManager      gpsManager;
-CellularManager cellular;
+NetManager       net;
 MqttManager     mqttManager;
 
 unsigned long lastPositionMs = 0;
@@ -24,9 +24,8 @@ void setup() {
     Serial.println("====================");
 
     gpsManager.begin();
-    cellular.begin();
-    cellular.connectGprs();
-    mqttManager.begin(&cellular);
+    net.begin();
+    mqttManager.begin(&net);
     mqttManager.connect();
 
     Serial.println("[BOOT] Complete — entering main loop");
@@ -67,7 +66,7 @@ void loop() {
     if (now - lastHealthMs >= HEALTH_INTERVAL_MS) {
         lastHealthMs = now;
 
-        int rssi     = cellular.getRssi();
+        int rssi     = net.getRssi();
         String payload = PayloadBuilder::buildHealth(gpsManager, rssi);
         mqttManager.publishHealth(payload);
 

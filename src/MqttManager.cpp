@@ -1,10 +1,9 @@
 #include "MqttManager.h"
 #include "config.h"
 
-void MqttManager::begin(CellularManager* cellular) {
-    _cellular  = cellular;
-    _gsmClient = new TinyGsmClient(cellular->getModem());
-    _mqtt      = new PubSubClient(*_gsmClient);
+void MqttManager::begin(NetManager* net) {
+    _net  = net;
+    _mqtt = new PubSubClient(_wifiClient);
 
     _mqtt->setServer(MQTT_HOST, MQTT_PORT);
     _mqtt->setKeepAlive(60);
@@ -24,7 +23,7 @@ void MqttManager::buildTopics() {
 }
 
 void MqttManager::connect() {
-    _cellular->ensureConnected();
+    _net->ensureConnected();
 
     String clientId = String("yugo-") + BUS_ID;
 
